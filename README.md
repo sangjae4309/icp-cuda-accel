@@ -4,9 +4,20 @@ Align two LiDAR point clouds using point-to-point ICP, then accelerate the same
 five-stage algorithm with native CUDA. The CPU implementation provides the
 reference for evaluating CUDA correctness and performance.
 
-![Vanilla ICP registration over 20 iterations](docs/images/vanilla-iterations.gif)
+![CPU versus four labeled CUDA searches, 70 updates](docs/images/cpu-gpu-70-iterations.gif)
 
-## Results
+## Fixed 70-update results
+
+Fresh measurements: CPU one frame pair and four CUDA searches over ten adjacent
+KITTI pairs, all with exactly 70 updates. Hardware: AMD EPYC 7763 / NVIDIA A40.
+
+![70-update latency and GT pose accuracy](docs/images/icp70-table.png)
+
+See [timing boundaries, GT error definitions and raw data](docs/ICP_70_ITERATIONS.md).
+The animation above uses CPU playback **10x** and CUDA playback **0.1x**; each CUDA
+panel loops independently. A fixed 70 updates does not guarantee convergence.
+
+## Historical loop-only results
 
 KITTI sequence 00, frame 1 → 0, 124,605 source points and 124,668 target points.
 20 iterations. CPU: AMD EPYC 9534. GPU: NVIDIA L40S.

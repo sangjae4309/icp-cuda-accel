@@ -23,7 +23,9 @@ int main(int argc, char** argv)
     defaultOptions(&options);
     const char* benchmark = std::getenv("ICP_BENCHMARK");
     options.benchmark = benchmark && std::strcmp(benchmark, "1") == 0;
-    options.fixed_iterations = options.benchmark;
+    const char* fixed = std::getenv("ICP_FIXED_ITERATIONS");
+    options.fixed_iterations = options.benchmark ||
+        (fixed && std::strcmp(fixed, "1") == 0);
     const char* iterations = std::getenv("ICP_ITERATIONS");
     if (iterations) {
         options.max_iterations = std::atoi(iterations);
