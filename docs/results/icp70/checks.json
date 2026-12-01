@@ -1,0 +1,28 @@
+{
+  "status": "pass",
+  "successful_calls": 41,
+  "updates_per_call": 70,
+  "gpu_pose_trajectory_max_difference": 0,
+  "cpu_first20_historical_pose_max_difference": 0.0,
+  "gif_encoded_frames": 1249,
+  "gif_duration_ms": 124900,
+  "gif_infinite_loop": true,
+  "independent_cuda_resets": [
+    7,
+    14,
+    174,
+    18
+  ],
+  "cpu_progression_monotonic": true,
+  "gif_labels": [
+    "CPU playback: 10x",
+    "CUDA playback: 0.1x",
+    "CUDA Brute Force",
+    "CUDA tiled",
+    "CUDA KD-tree",
+    "CUDA voxel-grid"
+  ],
+  "frozen_source_and_binary_hashes_match": true,
+  "gt_metric_sanity": "Known0.1m/1deg perturbations recovered on all10 relative GT poses.",
+  "scope": "Artifact and metric checks only; no sanitizer or absolute accuracy threshold."
+}
