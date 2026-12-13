@@ -4,7 +4,7 @@ Align two LiDAR point clouds using point-to-point ICP, then accelerate the same
 five-stage algorithm with native CUDA. The CPU implementation provides the
 reference for evaluating CUDA correctness and performance.
 
-![Four CPU and four CUDA correspondence searches on KITTI](docs/images/cpu-gpu-search-comparison.gif)
+![Four CPU and four CUDA correspondence searches on KITTI](assets/cpu-gpu-search-comparison.gif)
 
 ## Fixed 70-update performance comparison
 
@@ -33,8 +33,7 @@ precision for pose and statistics. CUDA measurements used an NVIDIA A40 with
 float precision. CPU brute force and CUDA were recorded in allocation
 8332562. The other CPU searches were recorded in allocation 9781078, with
 part of the tiled run overlapping a core-pinned batch. Clock frequencies
-were uncontrolled. See the [fixed-update report](docs/ICP_70_ITERATIONS.md)
-and [archived per-pair results](docs/results/icp70/per_pair_results.csv).
+were uncontrolled.
 
 ## Build and run
 
@@ -118,7 +117,7 @@ src_cpu/             CPU point-to-point reference, types, I/O and pose operation
 src_gpu/             CUDA kernels, host solver, types, I/O and device allocation
 scripts/             Saved-pose 3D visualization
 tests/               CPU/GPU compile and run shell scripts
-docs/images/         Published GIF animations
+assets/              Published GIF animations
 data/               Six bundled binary frames and format guide
 ```
 

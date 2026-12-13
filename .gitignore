@@ -62,8 +62,5 @@ CLAUDE.md
 .agent/block-plan.json
 .agent/migration-plan.json
 
-# Keep documentation local; publish GIF animations only
-/docs/*
-!/docs/images/
-/docs/images/*
-!/docs/images/*.gif
+# Local documentation and experiment artifacts
+/docs/
