@@ -67,14 +67,5 @@ for row in rows:
                      f"| {int(row['inliers']):,} |")
 markdown = '\n'.join(table)
 (OUT / 'execution_time_table.md').write_text(markdown + '\n')
-readme = ROOT / 'README.md'
-text = readme.read_text()
-start = '<!-- execution-time-results:start -->'
-end = '<!-- execution-time-results:end -->'
-a = text.index(start) + len(start)
-b = text.index(end, a)
-block = ('\n\n' + markdown + '\n\n'
-         '![Measured execution times](docs/images/execution_time.png)\n\n')
-readme.write_text(text[:a] + block + text[b:])
 print(markdown)
 print('Plot:', IMAGE)

@@ -4,37 +4,37 @@ Align two LiDAR point clouds using point-to-point ICP, then accelerate the same
 five-stage algorithm with native CUDA. The CPU implementation provides the
 reference for evaluating CUDA correctness and performance.
 
-![CPU versus four labeled CUDA searches, 70 updates](docs/images/cpu-gpu-70-iterations.gif)
+![Four CPU and four CUDA correspondence searches on KITTI](docs/images/cpu-gpu-search-comparison.gif)
 
-## Fixed 70-update results
+## Fixed 70-update performance comparison
 
-Fresh measurements: CPU one frame pair and four CUDA searches over ten adjacent
-KITTI pairs, all with exactly 70 updates. Hardware: AMD EPYC 7763 / NVIDIA A40.
+All eight searches use KITTI sequence 00, frame 1 → 0 (124,605 source points
+and 124,668 target points), with exactly 70 pose updates. The GIF shows the
+recorded updates at **0.1× speed** on both devices. Each panel can loop
+independently.
 
-The animation above uses CPU playback **10x** and CUDA playback **0.1x**; each CUDA
-panel loops independently. A fixed 70 updates does not guarantee convergence.
+| Method | Total runICP (ms) | Steps 1–5 (ms) | Outside Steps 1–5 (ms) | Translation error (m) | Rotation error (°) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| CPU brute force | 1,256,649.254 | 1,238,912.172 | 17,737.082 | 0.199837 | 0.122895 |
+| CPU tiled | 593,985.897 | 585,772.708 | 8,213.189 | 0.199837 | 0.122895 |
+| CPU voxel-grid | 43,106.349 | 42,490.775 | 615.574 | 0.199837 | 0.122895 |
+| CPU KD-tree | 4,204.068 | 4,111.606 | 92.462 | 0.199837 | 0.122895 |
+| CUDA brute force | 2,062.204 | 1,743.428 | 318.775 | 0.199820 | 0.122897 |
+| CUDA tiled | 1,103.217 | 888.803 | 214.414 | 0.199820 | 0.122897 |
+| CUDA voxel-grid | 891.905 | 665.042 | 226.863 | 0.199820 | 0.122897 |
+| CUDA KD-tree | 360.738 | 69.604 | 291.135 | 0.199820 | 0.122897 |
 
-## Historical loop-only results
+Steps 1–5 sum the 70 recorded update times. Total time also includes setup,
+logging, cleanup, and the CPU's final correspondence and RMSE evaluation.
+Pose errors are measured against KITTI ground truth after update 70.
 
-The table below preserves earlier loop-only measurements. These timing
-scopes differ from complete `runICP()` call measurements.
-
-KITTI sequence 00, frame 1 → 0, 124,605 source points and 124,668 target points.
-20 iterations. CPU: AMD EPYC 9534. GPU: NVIDIA L40S.
-Timing covers the complete Step 1–5 loop only; setup, logging and final
-evaluation are excluded on both targets. One run per method.
-
-<!-- execution-time-results:start -->
-
-| Method | Execution time (ms) | Translation error | Rotation error | Inliers |
-| --- | ---: | ---: | ---: | ---: |
-| CPU serial | 300,596.867 | 24.08 cm | 0.12556° | 123,329 |
-| CUDA brute-force | 253.918 | 24.08 cm | 0.12556° | 123,329 |
-| CUDA tiled brute-force | 129.478 | 24.08 cm | 0.12556° | 123,329 |
-| CUDA KDtree | TBD | TBD | TBD | TBD |
-| CUDA voxel-grid | TBD | TBD | TBD | TBD |
-
-<!-- execution-time-results:end -->
+Each row is one run. CPU measurements used an AMD EPYC 7763 with double
+precision for pose and statistics. CUDA measurements used an NVIDIA A40 with
+float precision. CPU brute force and CUDA were recorded in allocation
+8332562. The other CPU searches were recorded in allocation 9781078, with
+part of the tiled run overlapping a core-pinned batch. Clock frequencies
+were uncontrolled. See the [fixed-update report](docs/ICP_70_ITERATIONS.md)
+and [archived per-pair results](docs/results/icp70/per_pair_results.csv).
 
 ## Build and run
 
@@ -206,15 +206,12 @@ builds a target hash grid once per registration and searches the
 configured maximum correspondence distance. If no candidate is within that
 cutoff, it scans the target cloud to preserve the exact nearest distance for the
 rejected point.
-The KD-tree function remains a placeholder in
-`src_gpu/icp_step2_kdtree.cu`; selecting it returns
-`ICP_NOT_IMPLEMENTED`:
+To run the CUDA KD-tree alone, use
 
 ```sh
 make gpu SEARCH=kd-tree RUN=1
 ```
 
 The voxel-grid and brute-force searches preserve the smallest-target-index tie
-rule. Voxel-grid runtime and accuracy results are not yet measured. This CUDA
+rule. This CUDA
 search is part of vanilla ICP; the former CPU feature implementation was removed.
-The benchmark table above does not yet include voxel-grid measurements.

@@ -64,7 +64,7 @@ establish an absolute accuracy threshold. No sanitizer was run for this task.
 
 ## Recorded-time animation
 
-![CPU versus four CUDA searches, 70 updates](images/cpu-gpu-70-iterations.gif)
+[Original 70-update animation in the publication commit](https://github.com/sangjae4309/icp-cuda-accel/blob/910cd47/docs/images/cpu-gpu-70-iterations.gif)
 
 The animation shows frame 1 -> 0 for every implementation. CPU spans the
 left column; CUDA Brute Force / tiled are upper right and KD-tree / voxel-grid
