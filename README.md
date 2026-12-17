@@ -44,16 +44,21 @@ Part of the CPU tiled run overlapped another workload.
 
 ### Quick start
 
-From the repository root, choose CPU or GPU. **Each script builds the
-executable once, then runs all four searches** on the bundled
+#### All at once
+
+**Run one of the scripts below from the repository root.** Each script
+builds once, runs all four searches, and prints the results in your terminal.
+No separate `make` step is needed.
+
+```sh
+./run_cpu_all.sh    # CPU
+./run_gpu_all.sh    # GPU
+```
+
+The scripts use the bundled
 [KITTI frames](data/README.md) from `data/000001.bin` to `data/000000.bin`.
 Both scripts default to 70 fixed updates per search. The full CPU comparison
 can take over 30 minutes.
-
-```sh
-./run_cpu_all.sh
-./run_gpu_all.sh
-```
 
 The terminal shows progress, a timing and convergence table, and the final
 source-to-target matrices. CPU output also includes inliers and RMSE.
