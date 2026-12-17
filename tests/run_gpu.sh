@@ -5,13 +5,23 @@ export RUN="${RUN:-1}"
 export SEARCH="${SEARCH:-all}"
 export SOURCE="${SOURCE:-data/000001.bin}"
 export TARGET="${TARGET:-data/000000.bin}"
+gpu_pairs_file=${GPU_PAIRS_FILE:-}
+gpu_repeats=${GPU_REPEATS:-1}
+if [[ ! "$gpu_repeats" =~ ^[1-9][0-9]*$ ]]; then
+    echo 'GPU_REPEATS must be a positive integer.' >&2
+    exit 1
+fi
 build_system=${BUILD_SYSTEM:-auto}
 case "$build_system" in
     auto)
-        if command -v cmake >/dev/null 2>&1; then
-            build_system=cmake
-        else
-            build_system=direct
+        build_system=direct
+        if version=$(cmake --version 2>/dev/null) &&
+            [[ "$version" =~ ^cmake[[:space:]]version[[:space:]]([0-9]+)\.([0-9]+) ]]; then
+            major=${BASH_REMATCH[1]}
+            minor=${BASH_REMATCH[2]}
+            if (( major > 3 || (major == 3 && minor >= 18) )); then
+                build_system=cmake
+            fi
         fi
         ;;
     cmake|direct) ;;
@@ -29,21 +39,29 @@ if [[ "$SEARCH" != all && "$SEARCH" != brute-force && "$SEARCH" != tiled && "$SE
 fi
 
 if [[ "${ICP_DUMP:-0}" == 1 ]]; then
-    echo 'GPU records iteration time with CUDA events; point dumping is CPU-only.'
+    echo 'Point dumping is available only on the CPU.'
 fi
 
 mkdir -p scripts/result
 log="scripts/result/gpu-$(date +%Y%m%d-%H%M%S)-$$.log"
 exec > >(tee "$log") 2>&1
 set -x
-nvidia-smi
+build_dir="${GPU_BUILD_DIR:-build-gpu}"
 "$CUDACXX" --version
-architecture=${CUDA_ARCHITECTURES:-$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -n 1 | tr -d '. ')}
+architecture=${CUDA_ARCHITECTURES:-}
+if [[ -z "$architecture" ]]; then
+    if ! architecture=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader |
+        awk 'NR == 1 {gsub(/[.[:space:]]/, ""); print}') ||
+        [[ ! "$architecture" =~ ^[0-9]+$ ]]; then
+        echo 'Cannot detect GPU architecture. Set CUDA_ARCHITECTURES (e.g. 86 for A40).' >&2
+        exit 1
+    fi
+fi
 if [[ "$build_system" == cmake ]]; then
-    cmake -S . -B build-gpu -DCMAKE_BUILD_TYPE=Release \
+    cmake -S . -B "$build_dir" -DCMAKE_BUILD_TYPE=Release \
         -DICP_ENABLE_CUDA=ON -DCMAKE_CUDA_COMPILER="$CUDACXX" \
         -DCMAKE_CUDA_ARCHITECTURES="$architecture"
-    cmake --build build-gpu -j4
+    cmake --build "$build_dir" -j4
 else
     eigen_include=${EIGEN3_INCLUDE_DIR:-third_party/eigen}
     if [[ ! -f "$eigen_include/Eigen/Core" ]]; then
@@ -60,55 +78,71 @@ else
         fi
         cuda_flags+=("-gencode=arch=compute_$arch,code=[sm_$arch,compute_$arch]")
     done
-    includes=(-Isrc_gpu/common -Isrc_gpu/vanilla "-I$eigen_include")
+    includes=(-Isrc_gpu "-I$eigen_include")
     host_sources=(
-        src_gpu/common/io.cpp
-        src_gpu/common/kitti_parser.cpp
-        src_gpu/common/pose.cpp
-        src_gpu/vanilla/icp_step4_solve.cpp
-        src_gpu/vanilla/icp_step5_update.cpp
-        src_gpu/vanilla/icp_log.cpp
-        src_gpu/vanilla/icp_kdtree_build.cpp
-        src_gpu/vanilla/icp_run.cpp
+        src_gpu/io.cpp
+        src_gpu/kitti_parser.cpp
+        src_gpu/pose.cpp
+        src_gpu/icp_step4_solve.cpp
+        src_gpu/icp_step5_update.cpp
+        src_gpu/icp_log.cpp
+        src_gpu/icp_kdtree_build.cpp
+        src_gpu/icp_run.cpp
         src_gpu/main.cpp
     )
     cuda_sources=(
-        src_gpu/vanilla/icp_utils.cu
-        src_gpu/vanilla/icp_step1_transform.cu
-        src_gpu/vanilla/icp_step2_correspondence.cu
-        src_gpu/vanilla/icp_step2_kdtree.cu
-        src_gpu/vanilla/icp_step2_voxel_grid.cu
-        src_gpu/vanilla/icp_step3_statistics.cu
+        src_gpu/icp_utils.cu
+        src_gpu/icp_step1_transform.cu
+        src_gpu/icp_step2_correspondence.cu
+        src_gpu/icp_step2_kdtree.cu
+        src_gpu/icp_step2_voxel_grid.cu
+        src_gpu/icp_step3_statistics.cu
     )
-    mkdir -p build-gpu/direct
+    mkdir -p "$build_dir/direct"
     objects=()
     for source_file in "${host_sources[@]}"; do
-        object="build-gpu/direct/$(basename "${source_file%.cpp}").o"
+        object="$build_dir/direct/$(basename "${source_file%.cpp}").o"
         "$CUDACXX" -O3 -DNDEBUG -std=c++17 -DICP_HAS_CUDA=1 \
             -Xcompiler=-ffp-contract=off,-Wall,-Wextra,-Wpedantic \
             "${includes[@]}" -c "$source_file" -o "$object"
         objects+=("$object")
     done
     for source_file in "${cuda_sources[@]}"; do
-        object="build-gpu/direct/$(basename "${source_file%.cu}").o"
+        object="$build_dir/direct/$(basename "${source_file%.cu}").o"
         "$CUDACXX" -O3 -DNDEBUG -std=c++17 -DICP_HAS_CUDA=1 \
             -fmad=false "${cuda_flags[@]}" "${includes[@]}" \
             -c "$source_file" -o "$object"
         objects+=("$object")
     done
-    "$CUDACXX" "${cuda_flags[@]}" "${objects[@]}" -o build-gpu/icp_run
+    "$CUDACXX" "${cuda_flags[@]}" "${objects[@]}" -o "$build_dir/icp_run"
 fi
+emit_pairs() {
+    for ((run_index = 1; run_index <= gpu_repeats; ++run_index)); do
+        if [[ -n "$gpu_pairs_file" ]]; then
+            while IFS= read -r pair || [[ -n "$pair" ]]; do
+                printf '%s\n' "$pair"
+            done < "$gpu_pairs_file"
+        else
+            printf '%s\t%s\n' "$SOURCE" "$TARGET"
+        fi
+    done
+}
+
 if [[ "$RUN" == 1 ]]; then
-    if [[ "$SEARCH" == all || "$SEARCH" == brute-force ]]; then
-        ./build-gpu/icp_run "$SOURCE" "$TARGET" cuda-naive
-    fi
-    if [[ "$SEARCH" == all || "$SEARCH" == tiled ]]; then
-        ./build-gpu/icp_run "$SOURCE" "$TARGET" cuda-tiled
-    fi
-    if [[ "$SEARCH" == kd-tree ]]; then
-        ./build-gpu/icp_run "$SOURCE" "$TARGET" cuda-kd-tree
-    fi
-    if [[ "$SEARCH" == voxel-grid ]]; then
-        ./build-gpu/icp_run "$SOURCE" "$TARGET" cuda-voxel-grid
-    fi
+    for method in brute-force tiled kd-tree voxel-grid; do
+        if [[ "$SEARCH" != all && "$SEARCH" != "$method" ]]; then
+            continue
+        fi
+        argument="cuda-$method"
+        if [[ "$method" == brute-force ]]; then
+            argument=cuda-naive
+        fi
+        if [[ -n "$gpu_pairs_file" || "$gpu_repeats" != 1 ]]; then
+            emit_pairs | "$build_dir/icp_run" --batch - "$argument"
+        else
+            echo "gpu_pair_source=$SOURCE"
+            echo "gpu_pair_target=$TARGET"
+            "$build_dir/icp_run" "$SOURCE" "$TARGET" "$argument"
+        fi
+    done
 fi
