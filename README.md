@@ -55,9 +55,10 @@ No separate `make` step is needed.
 ./run_gpu_all.sh    # GPU
 ```
 
-The scripts use the bundled
-[KITTI frames](data/README.md) from `data/000001.bin` to `data/000000.bin`.
-Both scripts default to 70 fixed updates per search. The full CPU comparison
+By default, both scripts align two bundled [KITTI frames](data/README.md).
+The source is `data/000001.bin` and the target is `data/000000.bin`.
+
+Each search runs for 70 fixed updates by default. The full CPU comparison
 can take over 30 minutes.
 
 The terminal shows progress, a timing and convergence table, and the final
