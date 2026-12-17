@@ -9,9 +9,11 @@ export TARGET="${TARGET:-data/000000.bin}"
 
 export ICP_DUMP="${ICP_DUMP:-0}"
 
-mkdir -p scripts/result
-log="scripts/result/cpu-$(date +%Y%m%d-%H%M%S)-$$.log"
-exec > >(tee "$log") 2>&1
+mkdir -p scripts/result log
+if [[ -z "${ICP_LOG_CAPTURED:-}" ]]; then
+    log=$(mktemp "log/cpu-$(date +%Y%m%d-%H%M%S)-XXXXXX.log")
+    exec > >(tee "$log") 2>&1
+fi
 set -x
 c++ --version
 build_dir="${CPU_BUILD_DIR:-build-cpu}"

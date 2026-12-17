@@ -42,9 +42,11 @@ if [[ "${ICP_DUMP:-0}" == 1 ]]; then
     echo 'Point dumping is available only on the CPU.'
 fi
 
-mkdir -p scripts/result
-log="scripts/result/gpu-$(date +%Y%m%d-%H%M%S)-$$.log"
-exec > >(tee "$log") 2>&1
+mkdir -p scripts/result log
+if [[ -z "${ICP_LOG_CAPTURED:-}" ]]; then
+    log=$(mktemp "log/gpu-$(date +%Y%m%d-%H%M%S)-XXXXXX.log")
+    exec > >(tee "$log") 2>&1
+fi
 set -x
 build_dir="${GPU_BUILD_DIR:-build-gpu}"
 "$CUDACXX" --version

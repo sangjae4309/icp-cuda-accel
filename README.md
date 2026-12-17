@@ -44,25 +44,52 @@ Part of the CPU tiled run overlapped another workload.
 
 ### Quick start
 
-Run from the repository root. The default inputs are the bundled
-[KITTI frames](data/README.md) `data/000001.bin` (source) and
-`data/000000.bin` (target).
+From the repository root, choose CPU or GPU. **Each script builds the
+executable once, then runs all four searches** on the bundled
+[KITTI frames](data/README.md) from `data/000001.bin` to `data/000000.bin`.
+Both scripts default to 70 fixed updates per search. The full CPU comparison
+can take over 30 minutes.
 
 ```sh
-make cpu SEARCH=all RUN=1
-make gpu SEARCH=all RUN=1
+./run_cpu_all.sh
+./run_gpu_all.sh
+```
+
+The terminal shows progress, a timing and convergence table, and the final
+source-to-target matrices. CPU output also includes inliers and RMSE.
+Each invocation saves `build.log` and one log per search under a unique
+`log/cpu-*/` or `log/gpu-*/` directory. Per-update CSVs stay in
+`scripts/result/`. Each search log lists its CSV directory as `iteration_results`.
+
+Use `env` for overrides in Bash, csh, or tcsh. For example, run one update
+per search with `env ICP_ITERATIONS=1 ./run_gpu_all.sh`. Set `SOURCE` and
+`TARGET` to choose a different pair.
+
+### Build and run with Make
+
+**`RUN=1` builds first and then runs.** These examples reproduce the fixed
+update count above or run just CUDA KD-tree with normal early stopping.
+
+```sh
+env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 make cpu SEARCH=all RUN=1
+env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 make gpu SEARCH=all RUN=1
 make gpu SEARCH=kd-tree RUN=1
 ```
 
-Omit `RUN=1` to build only. Override `SOURCE` and `TARGET` to use another pair.
+### Build and run separately
 
-### Run the 70-update comparison
-
-Disable early stopping on both devices to match the update count in the table.
+Omit `RUN=1` to compile only.
 
 ```sh
-ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 make cpu SEARCH=all RUN=1
-ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 make gpu SEARCH=all RUN=1
+make cpu
+make gpu
+```
+
+Run an existing binary without rebuilding. These examples use KD-tree.
+
+```sh
+env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 ./build-cpu/icp_run data/000001.bin data/000000.bin kd-tree
+env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 ./build-gpu/icp_run data/000001.bin data/000000.bin cuda-kd-tree
 ```
 
 ### Optional scalability benchmark
