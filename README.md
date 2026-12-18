@@ -37,7 +37,8 @@ Part of the CPU tiled run overlapped another workload.
 ### Requirements
 
 - Linux, Bash, Make, and a C++17 compiler. Eigen 3.4.0 is bundled.
-- CPU builds require CMake 3.18 or later.
+- CPU and CUDA builds use CMake 3.18 or later when available and compile
+  directly otherwise. Set `BUILD_SYSTEM=direct` to force direct compilation.
 - CUDA builds require an NVIDIA GPU, a compatible driver, and the CUDA Toolkit
   with `nvcc` on `PATH`. If GPU detection fails, set `CUDA_ARCHITECTURES`
   to match your GPU (e.g. `86` for an A40).
@@ -58,29 +59,9 @@ No separate `make` step is needed.
 By default, both scripts align two bundled [KITTI frames](data/README.md).
 The source is `data/000001.bin` and the target is `data/000000.bin`.
 
-Each search runs for 70 fixed updates by default. The full CPU comparison
-can take over 30 minutes.
-
-The terminal shows progress, a timing and convergence table, and the final
-source-to-target matrices. CPU output also includes inliers and RMSE.
-Each invocation saves `build.log` and one log per search under a unique
-`log/cpu-*/` or `log/gpu-*/` directory. Per-update CSVs stay in
-`scripts/result/`. Each search log lists its CSV directory as `iteration_results`.
-
-Use `env` for overrides in Bash, csh, or tcsh. For example, run one update
-per search with `env ICP_ITERATIONS=1 ./run_gpu_all.sh`. Set `SOURCE` and
-`TARGET` to choose a different pair.
-
-### Build and run with Make
-
-**`RUN=1` builds first and then runs.** These examples reproduce the fixed
-update count above or run just CUDA KD-tree with normal early stopping.
-
-```sh
-env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 make cpu SEARCH=all RUN=1
-env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 make gpu SEARCH=all RUN=1
-make gpu SEARCH=kd-tree RUN=1
-```
+- `ICP_ITERATIONS` sets the maximum number of pose updates per search.
+- `ICP_FIXED_ITERATIONS=1` disables early stopping at convergence so each
+  successful search completes the configured number of updates.
 
 ### Build and run separately
 
@@ -91,19 +72,30 @@ make cpu
 make gpu
 ```
 
-Run an existing binary without rebuilding. These examples use KD-tree.
+Run any of the eight search cases below without rebuilding. Each command
+runs 70 fixed updates on the same KITTI pair.
 
 ```sh
-env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 ./build-cpu/icp_run data/000001.bin data/000000.bin kd-tree
-env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 ./build-gpu/icp_run data/000001.bin data/000000.bin cuda-kd-tree
+# CPU (four cases)
+env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 \
+    ./build-cpu/icp_run data/000001.bin data/000000.bin brute-force
+env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 \
+    ./build-cpu/icp_run data/000001.bin data/000000.bin tiled
+env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 \
+    ./build-cpu/icp_run data/000001.bin data/000000.bin voxel-grid
+env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 \
+    ./build-cpu/icp_run data/000001.bin data/000000.bin kd-tree
+
+# CUDA (four cases)
+env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 \
+    ./build-gpu/icp_run data/000001.bin data/000000.bin cuda-naive
+env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 \
+    ./build-gpu/icp_run data/000001.bin data/000000.bin cuda-tiled
+env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 \
+    ./build-gpu/icp_run data/000001.bin data/000000.bin cuda-voxel-grid
+env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 \
+    ./build-gpu/icp_run data/000001.bin data/000000.bin cuda-kd-tree
 ```
-
-### Optional scalability benchmark
-
-Install the Python dependencies with `python3 -m pip install -r requirements.txt`.
-Run `python3 scripts/run_scalability.py` followed by `python3 scripts/plot_scalability.py`.
-The default sweep reaches one million points per cloud and can take hours on
-the CPU. For another run, set `SCALABILITY_OUT` to a new directory for both commands.
 
 ## Project Structure
 
@@ -111,7 +103,7 @@ the CPU. For another run, set `SCALABILITY_OUT` to a new directory for both comm
 src_cpu/    CPU reference implementation
 src_gpu/    CUDA kernels and host solver
 tests/      Build and run scripts and correctness tests
-scripts/    Scalability benchmark and plots
+scripts/    Shared CPU and CUDA run helpers
 data/       Six KITTI frames and format guide
 assets/     CPU and CUDA comparison animation
 ```

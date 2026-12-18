@@ -100,14 +100,16 @@ def main():
             cloud.tofile(str(path))
             manifest['inputs'][path.name] = digest(path)
     (OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2))
-    env = dict(os.environ, RUN='0', BUILD_SYSTEM='direct', ICP_BENCHMARK='1',
+    env = dict(os.environ, RUN='0', ICP_BENCHMARK='1',
                ICP_ITERATIONS='1', ICP_FIXED_ITERATIONS='1', ICP_DUMP='0')
     if PROFILE != 'legacy':
         env.update(CPU_BUILD_DIR='build-cpu-scalability-' + manifest['job'],
                    GPU_BUILD_DIR='build-gpu-scalability-' + manifest['job'],
                    OMP_NUM_THREADS='1')
     for label in DEVICES:
-        run_logged(['bash', f'tests/run_{label}.sh'], OUT / f'build-{label}.log', env)
+        build_env = dict(env, BUILD_SYSTEM='direct') if label == 'gpu' else env
+        run_logged(['bash', f'tests/run_{label}.sh'], OUT / f'build-{label}.log',
+                   build_env)
         directory = env.get(label.upper() + '_BUILD_DIR', 'build-' + label)
         shutil.copy2(ROOT / directory / 'icp_run', OUT / f'icp-{label}')
     manifest['binaries'] = {label: digest(OUT / f'icp-{label}') for label in DEVICES}

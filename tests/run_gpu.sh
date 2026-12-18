@@ -11,22 +11,7 @@ if [[ ! "$gpu_repeats" =~ ^[1-9][0-9]*$ ]]; then
     echo 'GPU_REPEATS must be a positive integer.' >&2
     exit 1
 fi
-build_system=${BUILD_SYSTEM:-auto}
-case "$build_system" in
-    auto)
-        build_system=direct
-        if version=$(cmake --version 2>/dev/null) &&
-            [[ "$version" =~ ^cmake[[:space:]]version[[:space:]]([0-9]+)\.([0-9]+) ]]; then
-            major=${BASH_REMATCH[1]}
-            minor=${BASH_REMATCH[2]}
-            if (( major > 3 || (major == 3 && minor >= 18) )); then
-                build_system=cmake
-            fi
-        fi
-        ;;
-    cmake|direct) ;;
-    *) echo 'BUILD_SYSTEM must be auto, cmake, or direct.' >&2; exit 1 ;;
-esac
+source tests/select_build_system.sh
 if ! cuda_compiler=$(command -v "${CUDACXX:-nvcc}"); then
     echo 'CUDA compiler not found. Add nvcc to PATH or set CUDACXX=/path/to/nvcc.' >&2
     exit 1
