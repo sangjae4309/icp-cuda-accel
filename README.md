@@ -59,10 +59,6 @@ No separate `make` step is needed.
 By default, both scripts align two bundled [KITTI frames](data/README.md).
 The source is `data/000001.bin` and the target is `data/000000.bin`.
 
-- `ICP_ITERATIONS` sets the maximum number of pose updates per search.
-- `ICP_FIXED_ITERATIONS=1` disables early stopping at convergence so each
-  successful search completes the configured number of updates.
-
 ### Build and run separately
 
 Omit `RUN=1` to compile only.
@@ -97,13 +93,44 @@ env ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 \
     ./build-gpu/icp_run data/000001.bin data/000000.bin cuda-kd-tree
 ```
 
+- `ICP_ITERATIONS=70` sets the maximum number of pose updates per search to 70.
+- `ICP_FIXED_ITERATIONS=1` disables early stopping at convergence so each
+  successful search completes all 70 updates.
+
+#### Save iteration points and render a GIF
+
+Run this Bash example after `make cpu`. It records one KD-tree run and renders
+up to 1,000 points per cloud from a 3 m window on the bundled KITTI pair.
+
+```bash
+python3 -m pip install -r requirements.txt
+mkdir -p log
+run_log=$(mktemp log/alignment-XXXXXX.log)
+env ICP_BENCHMARK=0 ICP_FIXED_ITERATIONS=1 ICP_ITERATIONS=70 \
+    ./build-cpu/icp_run data/000001.bin data/000000.bin kd-tree > "$run_log" &&
+run_dir=$(sed -n 's/^iteration_results=//p' "$run_log") &&
+python3 scripts/render_alignment.py data/000001.bin data/000000.bin \
+    "$run_dir/iterations.csv" --max-points 1000 \
+    --bounds 8 11 -8.5 -5.5 -2 1 --speed 1
+```
+
+After the run, the script writes `alignment-points.csv` and `alignment.gif`
+next to `iterations.csv`. The CSV contains the same sampled source points at
+every saved pose and the fixed target sample once. The render limit affects
+the CSV and GIF, while ICP still uses the full input clouds.
+
+`--speed 1` uses the recorded ICP update times, rounded to GIF frame timing.
+Updates that fall within the same GIF frame interval may share a frame. Use
+`--speed 0.1` for slower playback. For CUDA, build with `make gpu` and use
+`./build-gpu/icp_run` with `cuda-kd-tree`. The render command is the same.
+
 ## Project Structure
 
 ```text
 src_cpu/    CPU reference implementation
 src_gpu/    CUDA kernels and host solver
 tests/      Build and run scripts and correctness tests
-scripts/    Shared CPU and CUDA run helpers
+scripts/    Run helpers and alignment GIF renderer
 data/       Six KITTI frames and format guide
 assets/     CPU and CUDA comparison animation
 ```
